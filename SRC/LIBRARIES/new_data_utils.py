@@ -17,6 +17,7 @@ import pandas as pd
 import binance.exceptions
 import numpy as np
 import pandas as pd
+from pathlib import Path
 from IPython.core.display_functions import display
 from binance.enums import HistoricalKlinesType
 from dateutil import parser
@@ -1280,6 +1281,24 @@ def fetch_dirty(market_type, symbol, discretization, start_dt: datetime=None, en
 @lru_cache(maxsize=None)
 def fetch_cached(market_type, symbol, discretization, start_dt: datetime=None, end_dt: datetime=None, validate=True, should_retry=True):
     return fetch(market_type, symbol, discretization, start_dt=start_dt, end_dt=end_dt, validate=validate, should_retry=should_retry)
+
+
+def load_from_cache_or_fetch_df(symbol: str, tf: str, market_type: str, cache_subdir: str, start_dt: datetime, end_dt: datetime) -> pd.DataFrame:
+    cache_dir = Path(os.getcwd()).parents[1] / "DATA" / "binance" / "klines" / cache_subdir / symbol
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / f"{tf}_{start_dt}_{end_dt}_{market_type}.parquet"
+
+    if cache_path.exists():
+        # print(f"Loading {tf} from cache: {cache_path}")
+
+        return pd.read_parquet(cache_path)
+
+    print(f"{tf} cache not found. Downloading...")
+    fetched_df = fetch(market_type, symbol, tf, start_dt, end_dt)
+    fetched_df.to_parquet(cache_path)
+    print(f"{tf} cache saved: {cache_path}")
+
+    return fetched_df
 
 
 def fetch(market_type, symbol, discretization, start_dt: datetime=None, end_dt: datetime=None, validate=True, should_retry=True):
