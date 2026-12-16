@@ -290,6 +290,14 @@ def atr(df, atr_calc_df):
     return df
 
 
+def get_price_slipped_up(price, slippage):
+    return price * (1 + slippage)
+
+
+def get_price_slipped_down(price, slippage):
+    return price * (1 - slippage)
+
+
 def plot_evaluated_model(train_config, plot_data_queue, initial_validation_data, train_validation_data, final_validation_data, train_loss_s, test_loss_s, train_validation_s, test_validation_s, epochs_count, epoch_exec_time_s, current_exec_time_seconds, started_at, is_finished=False):
     last_updated_at = kiev_now()
     plot_data = {
