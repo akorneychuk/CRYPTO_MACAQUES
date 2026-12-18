@@ -79,6 +79,25 @@ def check_captcha(page):
         raise RuntimeError(CAPTCHA_DETECTED)
 
 
+def is_page_broken(page) -> bool:
+    title = page.title().lower()
+    visible_text = page.locator("body").inner_text().lower()
+
+    # Проверяем только в title! Если где-то на странице в данных появится 404, то скриншот исключён не будет.
+    if "404" in title:
+        return True
+
+    error_markers = [
+        "page not found",
+        "not found",
+        "page cannot be found",
+        "страница не найдена",
+        "application error"
+    ]
+
+    return any(marker in title or marker in visible_text for marker in error_markers)
+
+
 def capture_cycle(page, is_first_load: bool):
     if is_first_load:
         page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
@@ -94,6 +113,13 @@ def capture_cycle(page, is_first_load: bool):
     sleep_random_uniform(5.5, 7.5)
     imitate_human_mouse_move(page)
     check_captcha(page)
+
+    if is_page_broken(page):
+        print("⚠️ Обнаружена страница Not Found — переоткрываем URL и пропускаем битый снимок...")
+        page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
+
+        return
+
     page.evaluate(f"window.scrollBy(0, {random.randint(160, 180)})")
     sleep_random_uniform(0.8, 1.4)
 
@@ -117,7 +143,6 @@ def run():
                     args=["--disable-blink-features=AutomationControlled"],
                     viewport={"width": WIDTH, "height": HEIGHT},
                     device_scale_factor=2,
-                    locale="ru-RU",
                     color_scheme="dark",
                 )
                 page = context.pages[0] if context.pages else context.new_page()
