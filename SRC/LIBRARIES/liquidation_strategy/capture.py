@@ -1,86 +1,159 @@
+# /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/venv/bin/python /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/capture.py
+
+import subprocess
+import random
 import time
 from datetime import datetime
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import random
 
-# /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/venv/bin/python /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/capture.py
+ASSET = 'BTC'
+WIDTH = 1920
+HEIGHT = 1080
+WAIT_SECONDS_A = 300
+WAIT_SECONDS_B = 600
 
-URL = "https://www.coinglass.com/ru/LiquidationHeatMap/BTC"
-SAVE_DIR = Path(__file__).resolve().parent / "images"
+BASE_DIR = Path(__file__).resolve().parent
+SAVE_DIR = BASE_DIR / "images" / ASSET
+PROFILE_DIR = BASE_DIR / "browser_profile"
+CAPTCHA_DETECTED = "CAPTCHA_DETECTED"
+URL = f"https://coinglass.com/LiquidationHeatMap/{ASSET}"
+
+TIMEOUT = 60000
+RESTART_BROWSER_EVERY = 30
+
 SAVE_DIR.mkdir(parents=True, exist_ok=True)
+PROFILE_DIR.mkdir(parents=True, exist_ok=True)
 
-def take_screenshot():
+
+def sleep_random_uniform(a, b):
+    time.sleep(random.uniform(a, b))
+
+
+def imitate_human_mouse_move(page):
+    for _ in range(random.randint(1, 2)):
+        x = random.randint(WIDTH - 18, WIDTH - 2)
+        y = random.randint(150, 900)
+        page.mouse.move(x, y, steps=random.randint(8, 15))
+        sleep_random_uniform(0.2, 0.5)
+
+    page.mouse.move(WIDTH - 1, HEIGHT - 1)
+
+
+def close_popups(page):
+    try:
+        cookie_btn = page.locator("button:has-text('Accept'), button:has-text('Принять'), button:has-text('Согласен'), button:has-text('Consent')").first
+
+        if cookie_btn.is_visible(timeout=1500):
+            cookie_btn.click()
+            sleep_random_uniform(0.7, 1.3)
+    except Exception:
+        pass
+
+    try:
+        close_btn = page.locator("svg:has(path[d^='M13.41 12L18.7 6.71001'])").last
+
+        if close_btn.is_visible(timeout=1200):
+            close_btn.click(force=True)
+            sleep_random_uniform(0.4, 0.8)
+    except Exception:
+        pass
+
+
+def check_captcha(page):
+    page_content = page.content().lower()
+    is_captcha = any(word in page_content for word in [
+        "verify you are human",
+        "just a moment...",
+        "cf-turnstile",
+        "подтвердите, что вы человек"
+    ])
+
+    if is_captcha:
+        subprocess.run([
+            "osascript",
+            "-e",
+            'display notification "Скрипт остановлен: пройдите капчу вручную" with title "CoinGlass: Капча!" sound name "Glass"'
+        ])
+
+        raise RuntimeError(CAPTCHA_DETECTED)
+
+
+def capture_cycle(page, is_first_load: bool):
+    if is_first_load:
+        page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
+    else:
+        # Возвращаем скролл наверх перед обновлением, как это делает пользователь
+        page.evaluate("window.scrollTo(0, 0)")
+        sleep_random_uniform(0.4, 0.9)
+        page.reload(wait_until="domcontentloaded", timeout=TIMEOUT)
+
+    sleep_random_uniform(4.5, 6.0)
+    imitate_human_mouse_move(page)
+    close_popups(page)
+    sleep_random_uniform(5.5, 7.5)
+    imitate_human_mouse_move(page)
+    check_captcha(page)
+    page.evaluate(f"window.scrollBy(0, {random.randint(160, 180)})")
+    sleep_random_uniform(0.8, 1.4)
+
+    filename = SAVE_DIR / f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.png"
+    page.screenshot(path=str(filename))
+    print(f"Сохранено: {filename}")
+
+
+def run():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            viewport={"width": 1920, "height": 1080},
-            device_scale_factor=2,
-            locale="ru-RU",
-            color_scheme="dark",  # Сообщаем сайту, что включена тёмная тема
-            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        )
-        page = context.new_page()
-        page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+        while True:
+            context = None
 
-        # Ждём появления страницы и плашки куки
-        time.sleep(5)
+            try:
+                # Запускаем реальный Chrome один раз на серию циклов
+                context = p.chromium.launch_persistent_context(
+                    user_data_dir=str(PROFILE_DIR),
+                    channel="chrome",  # Используем установленный на Mac Google Chrome
+                    headless=True,     # Set False if a CAPTCHA appears. After completing set True
+                    ignore_default_args=["--enable-automation"],
+                    args=["--disable-blink-features=AutomationControlled"],
+                    viewport={"width": WIDTH, "height": HEIGHT},
+                    device_scale_factor=2,
+                    locale="ru-RU",
+                    color_scheme="dark",
+                )
+                page = context.pages[0] if context.pages else context.new_page()
 
-        # 1. Закрываем плашку куки
-        # try:
-        #     cookie_btn = page.locator("button:has-text('Accept'), button:has-text('Принять'), button:has-text('Согласен'), button:has-text('Consent')").first
-        #     if cookie_btn.is_visible(timeout=3000):
-        #         cookie_btn.click()
-        #         time.sleep(1)
-        # except Exception:
-        #     pass
+                for step in range(RESTART_BROWSER_EVERY):
+                    try:
+                        capture_cycle(page, is_first_load=(step == 0))
+                    except RuntimeError as e:
+                        if CAPTCHA_DETECTED in str(e):
+                            raise  # Пробрасываем наверх для полной остановки
+                    except Exception as e:
+                        print(f"⚠️ Временная ошибка при обновлении страницы: {e}")
 
-        # 2. Дожидаемся полной отрисовки тепловой карты и подгрузки рекламы
-        # time.sleep(6)
+                        try:
+                            page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
+                        except Exception:
+                            pass
 
-        # 3. Убираем нижнюю рекламную плашку по точному рисунку крестика (ищем и на странице, и внутри iframe)
-        # close_selector = "svg:has(path[d^='M13.41 12L18.7 6.71001'])"
-        # closed = False
-        #
-        # # Сначала ищем на основной странице
-        # try:
-        #     btn = page.locator(close_selector).last
-        #     if btn.is_visible(timeout=2000):
-        #         btn.click(force=True)
-        #         closed = True
-        #         time.sleep(0.5)
-        # except Exception:
-        #     pass
-        #
-        # # Если не нашли (баннер в iframe), проверяем все фреймы
-        # if not closed:
-        #     for frame in page.frames:
-        #         try:
-        #             btn = frame.locator(close_selector).last
-        #             if btn.is_visible(timeout=1000):
-        #                 btn.click(force=True)
-        #                 time.sleep(0.5)
-        #                 break
-        #         except Exception:
-        #             continue
-        #
-        # time.sleep(0.5)
+                    wait_seconds = random.randint(WAIT_SECONDS_A, WAIT_SECONDS_B)
+                    print(f"Следующий скриншот через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
+                    time.sleep(wait_seconds)
 
-        # 4. Прокручиваем страницу вниз
-        page.evaluate("window.scrollBy(0, 190)")
-        time.sleep(1)
+                print("♻️ Плановый перезапуск браузера для очистки памяти...")
 
+            except RuntimeError as e:
+                if CAPTCHA_DETECTED in str(e):
+                    print("🛑 Работа остановлена из-за капчи. Переключите headless=False и пройдите проверку.")
 
-        filename = SAVE_DIR / f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        page.screenshot(path=str(filename))
-        print(f"Сохранено: {filename}")
-        browser.close()
+                    break
+            finally:
+                if context:
+                    try:
+                        context.close()
+                    except Exception:
+                        pass
+
 
 if __name__ == "__main__":
-    while True:
-        try:
-            take_screenshot()
-        except Exception as e:
-            print(f"Ошибка: {e}")
-        # Пауза 10 минут (600 секунд). Для 5 мин поставьте 300, для 15 мин — 900
-        time.sleep(random.randint(420, 780))
+    run()
