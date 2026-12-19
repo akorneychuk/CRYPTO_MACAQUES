@@ -229,3 +229,4 @@ DATA/
 /SRC/NOTEBOOKS/target_candles
 /SRC/LIBRARIES/liquidation_strategy/images
 /SRC/LIBRARIES/liquidation_strategy/browser_profile
+/SRC/LIBRARIES/liquidation_strategy/start_capture.command
