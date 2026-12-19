@@ -10,8 +10,8 @@ from playwright.sync_api import sync_playwright
 ASSET = 'BTC'
 WIDTH = 1920
 HEIGHT = 1080
-WAIT_SECONDS_A = 300
-WAIT_SECONDS_B = 600
+WAIT_SECONDS_A = 180
+WAIT_SECONDS_B = 420
 
 BASE_DIR = Path(__file__).resolve().parent
 SAVE_DIR = BASE_DIR / "images" / ASSET
