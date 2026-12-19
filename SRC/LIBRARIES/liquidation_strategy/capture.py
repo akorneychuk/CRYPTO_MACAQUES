@@ -28,6 +28,10 @@ def sleep_random_uniform(a, b):
     time.sleep(random.uniform(a, b))
 
 
+def get_class_attr(tab):
+    return tab.get_attribute("class") or ""
+
+
 def imitate_human_mouse_move(page):
     for _ in range(random.randint(1, 2)):
         x = random.randint(WIDTH - 18, WIDTH - 2)
@@ -63,7 +67,7 @@ def select_coin_mode(page):
     try:
         coin_tab = page.locator("li[data-index='tab-coin']").first
         coin_tab.wait_for(state="visible", timeout=5000)
-        class_attr = coin_tab.get_attribute("class") or ""
+        class_attr = get_class_attr(coin_tab)
 
         if "ui_on__" not in class_attr:
             coin_tab.click()
