@@ -76,6 +76,27 @@ def select_coin_mode(page):
         print(f"⚠️ Не удалось переключить на Coin: {e}")
 
 
+def select_line_mode(page):
+    try:
+        display_btn = page.locator("div[data-scope='main-content']:has(svg path[d^='M2.5 4.5h6'])").first
+        display_btn.wait_for(state="visible", timeout=5000)
+        display_btn.click()
+        sleep_random_uniform(0.6, 1.2)
+        line_tab = page.locator("li[data-index='tab-line']").first
+        line_tab.wait_for(state="visible", timeout=3000)
+        class_attr = get_class_attr(line_tab)
+
+        if "ui_on__" not in class_attr:
+            line_tab.click()
+            sleep_random_uniform(1.0, 1.8)
+
+        if line_tab.is_visible():
+            display_btn.click()
+            sleep_random_uniform(0.5, 1.0)
+    except Exception as e:
+        print(f"⚠️ Не удалось переключить на Line: {e}")
+
+
 def check_captcha(page):
     page_content = page.content().lower()
     is_captcha = any(word in page_content for word in [
@@ -127,6 +148,7 @@ def capture_cycle(page, is_first_load: bool):
     imitate_human_mouse_move(page)
     close_popups(page)
     select_coin_mode(page)
+    select_line_mode(page)
     sleep_random_uniform(5.5, 7.5)
     imitate_human_mouse_move(page)
     check_captcha(page)
