@@ -32,6 +32,44 @@ def get_class_attr(tab):
     return tab.get_attribute("class") or ""
 
 
+def check_captcha(page):
+    page_content = page.content().lower()
+    is_captcha = any(word in page_content for word in [
+        "verify you are human",
+        "just a moment...",
+        "cf-turnstile",
+        "подтвердите, что вы человек"
+    ])
+
+    if is_captcha:
+        subprocess.run([
+            "osascript",
+            "-e",
+            'display notification "Скрипт остановлен: пройдите капчу вручную" with title "CoinGlass: Капча!" sound name "Glass"'
+        ])
+
+        raise RuntimeError(CAPTCHA_DETECTED)
+
+
+def is_page_broken(page) -> bool:
+    title = page.title().lower()
+    visible_text = page.locator("body").inner_text().lower()
+
+    # Проверяем только в title! Если где-то на странице в данных появится 404, то скриншот исключён не будет.
+    if "404" in title:
+        return True
+
+    error_markers = [
+        "page not found",
+        "not found",
+        "page cannot be found",
+        "страница не найдена",
+        "application error"
+    ]
+
+    return any(marker in title or marker in visible_text for marker in error_markers)
+
+
 def imitate_human_mouse_move(page):
     for _ in range(random.randint(1, 2)):
         x = random.randint(WIDTH - 18, WIDTH - 2)
@@ -77,66 +115,32 @@ def select_coin_mode(page):
 
 
 def select_line_mode(page):
+    display_btn = page.locator("div[data-scope='main-content']:has(svg path[d^='M2.5 4.5h6'])").first
+    line_tab = page.locator("li[data-index='tab-line']").first
+
     try:
-        display_btn = page.locator("div[data-scope='main-content']:has(svg path[d^='M2.5 4.5h6'])").first
         display_btn.wait_for(state="visible", timeout=5000)
         display_btn.click()
         sleep_random_uniform(0.6, 1.2)
-        line_tab = page.locator("li[data-index='tab-line']").first
         line_tab.wait_for(state="visible", timeout=3000)
         class_attr = get_class_attr(line_tab)
 
         if "ui_on__" not in class_attr:
             line_tab.click()
             sleep_random_uniform(1.0, 1.8)
-
-        if line_tab.is_visible():
-            display_btn.click()
-            sleep_random_uniform(0.5, 1.0)
     except Exception as e:
         print(f"⚠️ Не удалось переключить на Line: {e}")
-
-
-def check_captcha(page):
-    page_content = page.content().lower()
-    is_captcha = any(word in page_content for word in [
-        "verify you are human",
-        "just a moment...",
-        "cf-turnstile",
-        "подтвердите, что вы человек"
-    ])
-
-    if is_captcha:
-        subprocess.run([
-            "osascript",
-            "-e",
-            'display notification "Скрипт остановлен: пройдите капчу вручную" with title "CoinGlass: Капча!" sound name "Glass"'
-        ])
-
-        raise RuntimeError(CAPTCHA_DETECTED)
-
-
-def is_page_broken(page) -> bool:
-    title = page.title().lower()
-    visible_text = page.locator("body").inner_text().lower()
-
-    # Проверяем только в title! Если где-то на странице в данных появится 404, то скриншот исключён не будет.
-    if "404" in title:
-        return True
-
-    error_markers = [
-        "page not found",
-        "not found",
-        "page cannot be found",
-        "страница не найдена",
-        "application error"
-    ]
-
-    return any(marker in title or marker in visible_text for marker in error_markers)
+    finally:
+        try:
+            if line_tab.is_visible():
+                display_btn.click()
+                sleep_random_uniform(0.5, 1.0)
+        except Exception:
+            pass
 
 
 def capture_cycle(page, is_first_load: bool):
-    if is_first_load:
+    if is_first_load or page.url == "about:blank":
         page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
     else:
         # Возвращаем скролл наверх перед обновлением, как это делает пользователь
@@ -145,20 +149,19 @@ def capture_cycle(page, is_first_load: bool):
         page.reload(wait_until="domcontentloaded", timeout=TIMEOUT)
 
     sleep_random_uniform(4.5, 6.0)
+    check_captcha(page)
+
+    if is_page_broken(page):
+        print("⚠️ Обнаружена страница Not Found — пропускаем битый снимок...")
+
+        return
+
     imitate_human_mouse_move(page)
     close_popups(page)
     select_coin_mode(page)
     select_line_mode(page)
     sleep_random_uniform(5.5, 7.5)
     imitate_human_mouse_move(page)
-    check_captcha(page)
-
-    if is_page_broken(page):
-        print("⚠️ Обнаружена страница Not Found — переоткрываем URL и пропускаем битый снимок...")
-        page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
-
-        return
-
     page.evaluate(f"window.scrollBy(0, {random.randint(160, 180)})")
     sleep_random_uniform(0.8, 1.4)
 
@@ -194,11 +197,6 @@ def run():
                             raise  # Пробрасываем наверх для полной остановки
                     except Exception as e:
                         print(f"⚠️ Временная ошибка при обновлении страницы: {e}")
-
-                        try:
-                            page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
-                        except Exception:
-                            pass
 
                     wait_seconds = random.randint(WAIT_SECONDS_A, WAIT_SECONDS_B)
                     print(f"Следующий скриншот через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
