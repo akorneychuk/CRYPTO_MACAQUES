@@ -58,6 +58,20 @@ def close_popups(page):
         pass
 
 
+def select_coin_mode(page):
+    """Переключает режим отображения на 'Coin' / 'Монета'."""
+    try:
+        coin_tab = page.locator("li[data-index='tab-coin']").first
+        coin_tab.wait_for(state="visible", timeout=5000)
+        class_attr = coin_tab.get_attribute("class") or ""
+
+        if "ui_on__" not in class_attr:
+            coin_tab.click()
+            sleep_random_uniform(1.5, 2.5)
+    except Exception as e:
+        print(f"⚠️ Не удалось переключить на Coin: {e}")
+
+
 def check_captcha(page):
     page_content = page.content().lower()
     is_captcha = any(word in page_content for word in [
@@ -108,6 +122,7 @@ def capture_cycle(page, is_first_load: bool):
     sleep_random_uniform(4.5, 6.0)
     imitate_human_mouse_move(page)
     close_popups(page)
+    select_coin_mode(page)
     sleep_random_uniform(5.5, 7.5)
     imitate_human_mouse_move(page)
     check_captcha(page)
