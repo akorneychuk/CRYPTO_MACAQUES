@@ -1,5 +1,3 @@
-# /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/venv/bin/python /Users/sergeikoshelnyk/Documents/GitHub/CRYPTO_MACAQUES/SRC/LIBRARIES/liquidation_strategy/capture.py
-
 import subprocess
 import random
 import time
