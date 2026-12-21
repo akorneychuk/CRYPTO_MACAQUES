@@ -5,17 +5,17 @@ from datetime import datetime
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-ASSET = 'BTC'
+ASSET_SYMBOL = 'BTC'
 WIDTH = 1920
 HEIGHT = 1080
 WAIT_SECONDS_A = 180
 WAIT_SECONDS_B = 420
 
 BASE_DIR = Path(__file__).resolve().parent
-SAVE_DIR = BASE_DIR / "images" / ASSET
+SAVE_DIR = BASE_DIR / "images" / ASSET_SYMBOL
 PROFILE_DIR = BASE_DIR / "browser_profile"
 CAPTCHA_DETECTED = "CAPTCHA_DETECTED"
-URL = f"https://coinglass.com/LiquidationHeatMap/{ASSET}"
+COINGLASS_URL = f"https://coinglass.com/LiquidationHeatMap/{ASSET_SYMBOL}"
 
 TIMEOUT = 60000
 RESTART_BROWSER_EVERY = 30
@@ -32,7 +32,7 @@ def get_class_attr(tab):
     return tab.get_attribute("class") or ""
 
 
-def check_captcha(page):
+def check_captcha(page, source_name):
     page_content = page.content().lower()
     is_captcha = any(word in page_content for word in [
         "verify you are human",
@@ -45,7 +45,7 @@ def check_captcha(page):
         subprocess.run([
             "osascript",
             "-e",
-            'display notification "Скрипт остановлен: пройдите капчу вручную" with title "CoinGlass: Капча!" sound name "Glass"'
+            f'display notification "Скрипт остановлен: пройдите капчу вручную" with title "{source_name}: Капча!" sound name "Glass"'
         ])
 
         raise RuntimeError(CAPTCHA_DETECTED)
@@ -80,7 +80,7 @@ def imitate_human_mouse_move(page):
     page.mouse.move(WIDTH - 1, HEIGHT - 1)
 
 
-def close_popups(page):
+def close_coinglass_popups(page):
     try:
         cookie_btn = page.locator("button:has-text('Accept'), button:has-text('Принять'), button:has-text('Согласен'), button:has-text('Consent')").first
 
@@ -100,7 +100,7 @@ def close_popups(page):
         pass
 
 
-def select_coin_mode(page):
+def select_coinglass_coin_mode(page):
     """Переключает режим отображения на 'Coin' / 'Монета'."""
     try:
         coin_tab = page.locator("li[data-index='tab-coin']").first
@@ -116,7 +116,7 @@ def select_coin_mode(page):
 
 def capture_cycle(page, is_first_load: bool):
     if is_first_load or page.url == "about:blank":
-        page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
+        page.goto(COINGLASS_URL, wait_until="domcontentloaded", timeout=TIMEOUT)
     else:
         # Возвращаем скролл наверх перед обновлением, как это делает пользователь
         page.evaluate("window.scrollTo(0, 0)")
@@ -124,7 +124,7 @@ def capture_cycle(page, is_first_load: bool):
         page.reload(wait_until="domcontentloaded", timeout=TIMEOUT)
 
     sleep_random_uniform(4.5, 6.0)
-    check_captcha(page)
+    check_captcha(page, "CoinGlass")
 
     if is_page_broken(page):
         print("⚠️ Обнаружена страница Not Found — пропускаем битый снимок...")
@@ -132,8 +132,8 @@ def capture_cycle(page, is_first_load: bool):
         return
 
     imitate_human_mouse_move(page)
-    close_popups(page)
-    select_coin_mode(page)
+    close_coinglass_popups(page)
+    select_coinglass_coin_mode(page)
     sleep_random_uniform(2.0, 4.5)
     imitate_human_mouse_move(page)
     page.evaluate(f"window.scrollBy(0, {random.randint(160, 180)})")
