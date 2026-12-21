@@ -8,7 +8,6 @@ from playwright.sync_api import sync_playwright
 ASSET = 'BTC'
 WIDTH = 1920
 HEIGHT = 1080
-DISPLAY_AS_LINE = False
 WAIT_SECONDS_A = 180
 WAIT_SECONDS_B = 420
 
@@ -115,31 +114,6 @@ def select_coin_mode(page):
         print(f"⚠️ Не удалось переключить на Coin: {e}")
 
 
-def select_display_mode(display_as_line, page):
-    display_btn = page.locator("div[data-scope='main-content']:has(svg path[d^='M2.5 4.5h6'])").first
-    tab = page.locator("li[data-index='tab-line']" if display_as_line else "li[data-index='tab-candle']").first
-
-    try:
-        display_btn.wait_for(state="visible", timeout=5000)
-        display_btn.click()
-        sleep_random_uniform(0.6, 1.2)
-        tab.wait_for(state="visible", timeout=3000)
-        class_attr = get_class_attr(tab)
-
-        if "ui_on__" not in class_attr:
-            tab.click()
-            sleep_random_uniform(1.0, 1.8)
-    except Exception as e:
-        print(f"⚠️ Не удалось переключить на Line: {e}")
-    finally:
-        try:
-            if tab.is_visible():
-                display_btn.click()
-                sleep_random_uniform(0.5, 1.0)
-        except Exception:
-            pass
-
-
 def capture_cycle(page, is_first_load: bool):
     if is_first_load or page.url == "about:blank":
         page.goto(URL, wait_until="domcontentloaded", timeout=TIMEOUT)
@@ -160,8 +134,7 @@ def capture_cycle(page, is_first_load: bool):
     imitate_human_mouse_move(page)
     close_popups(page)
     select_coin_mode(page)
-    select_display_mode(DISPLAY_AS_LINE, page)
-    sleep_random_uniform(5.5, 7.5)
+    sleep_random_uniform(2.0, 4.5)
     imitate_human_mouse_move(page)
     page.evaluate(f"window.scrollBy(0, {random.randint(160, 180)})")
     sleep_random_uniform(0.8, 1.4)
@@ -172,8 +145,6 @@ def capture_cycle(page, is_first_load: bool):
 
 
 def run():
-    print('DISPLAY_AS_LINE:', DISPLAY_AS_LINE)
-
     with sync_playwright() as p:
         while True:
             context = None
