@@ -83,10 +83,10 @@ def get_class_attr(tab):
     return tab.get_attribute("class") or ""
 
 
-def prepare_capture(url, name, page, is_first_load):
+def prepare_capture(url, name, page):
     timeout = 60000
 
-    if is_first_load or page.url == "about:blank":
+    if page.url == "about:blank":
         page.goto(url, wait_until="domcontentloaded", timeout=timeout)
     else:
         # Возвращаем скролл наверх перед обновлением, как это делает пользователь
@@ -166,8 +166,8 @@ def process_coinalyze_item(chart_frame, selector, timeout, a, b):
     sleep_random_uniform(a, b)
 
 
-def capture_coinglass(page, is_first_load: bool) -> tuple[bytes, str]:
-    prepare_capture(COINGLASS_URL, COINGLASS, page, is_first_load)
+def capture_coinglass(page) -> tuple[bytes, str]:
+    prepare_capture(COINGLASS_URL, COINGLASS, page)
     close_coinglass_popups(page)
     select_coinglass_coin_mode(page)
     sleep_random_uniform(2.0, 4.5)
@@ -178,8 +178,8 @@ def capture_coinglass(page, is_first_load: bool) -> tuple[bytes, str]:
     return get_img_bytes_and_timestamp(page)
 
 
-def capture_coinalyze(page, is_first_load: bool) -> tuple[bytes, str]:
-    prepare_capture(COINALYZE_URL, COINALYZE, page, is_first_load)
+def capture_coinalyze(page) -> tuple[bytes, str]:
+    prepare_capture(COINALYZE_URL, COINALYZE, page)
     close_coinalyze_cookie_banner(page)
     scroll_by(page, 485, 500)
     sleep_random_uniform(0.8, 1.2)
@@ -209,19 +209,19 @@ def capture_coinalyze(page, is_first_load: bool) -> tuple[bytes, str]:
     return get_img_bytes_and_timestamp(page)
 
 
-def write_bytes(name, timestamp, pair_id, bytes):
+def write_img_bytes(name, timestamp, pair_id, img_bytes):
     path = SAVE_DIR / f"{timestamp}_{name.lower()}_{pair_id}.png"
-    path.write_bytes(bytes)
+    path.write_bytes(img_bytes)
 
     return path
 
 
-def capture_pair_cycle(page_coinglass, page_coinalyze, is_first_load: bool):
+def capture_pair_cycle(page_coinglass, page_coinalyze):
     pair_id = random.randint(1000, 9999)
-    coinglass_bytes, coinglass_timestamp = capture_coinglass(page_coinglass, is_first_load)
-    coinalyze_bytes, coinalyze_timestamp = capture_coinalyze(page_coinalyze, is_first_load)
-    coinglass_path = write_bytes(COINGLASS, coinglass_timestamp, pair_id, coinglass_bytes)
-    coinalyze_path = write_bytes(COINALYZE, coinalyze_timestamp, pair_id, coinalyze_bytes)
+    coinglass_bytes, coinglass_timestamp = capture_coinglass(page_coinglass)
+    coinalyze_bytes, coinalyze_timestamp = capture_coinalyze(page_coinalyze)
+    coinglass_path = write_img_bytes(COINGLASS, coinglass_timestamp, pair_id, coinglass_bytes)
+    coinalyze_path = write_img_bytes(COINALYZE, coinalyze_timestamp, pair_id, coinalyze_bytes)
 
     print(f"✅ Пара сохранена (ID {pair_id}): 1. {coinglass_path.name} 2. {coinalyze_path.name}")
 
@@ -247,6 +247,9 @@ def run():
                 page_coinglass = context.pages[0] if context.pages else context.new_page()
                 page_coinalyze = context.pages[1] if len(context.pages) > 1 else context.new_page()
 
+                for extra_page in context.pages[2:]:
+                    extra_page.close()
+
                 # Сворачиваем окно в Dock через DevTools Protocol
                 cdp = context.new_cdp_session(page_coinglass)
                 window_id = cdp.send("Browser.getWindowForTarget")["windowId"]
@@ -254,7 +257,7 @@ def run():
 
                 for step in range(RESTART_BROWSER_EVERY):
                     try:
-                        capture_pair_cycle(page_coinglass, page_coinalyze, is_first_load=(step == 0))
+                        capture_pair_cycle(page_coinglass, page_coinalyze)
                     except RuntimeError as e:
                         if CAPTCHA_DETECTED in str(e):
                             raise  # Пробрасываем наверх для полной остановки
