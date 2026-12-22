@@ -31,10 +31,6 @@ def sleep_random_uniform(a, b):
     time.sleep(random.uniform(a, b))
 
 
-def get_class_attr(tab):
-    return tab.get_attribute("class") or ""
-
-
 def check_captcha(page, name):
     page_content = page.content().lower()
     is_captcha = any(word in page_content for word in [
@@ -83,6 +79,30 @@ def imitate_human_mouse_move(page):
     page.mouse.move(WIDTH - 1, HEIGHT - 1)
 
 
+def get_class_attr(tab):
+    return tab.get_attribute("class") or ""
+
+
+def prepare_capture(url, name, page, is_first_load):
+    timeout = 60000
+
+    if is_first_load or page.url == "about:blank":
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+    else:
+        # Возвращаем скролл наверх перед обновлением, как это делает пользователь
+        page.evaluate("window.scrollTo(0, 0)")
+        sleep_random_uniform(0.4, 0.9)
+        page.reload(wait_until="domcontentloaded", timeout=timeout)
+
+    sleep_random_uniform(4.5, 6.0)
+    check_captcha(page, name)
+
+    if is_page_broken(page):
+        raise ValueError(f"{name} вернул {NOT_FOUND}")
+
+    imitate_human_mouse_move(page)
+
+
 def close_coinglass_popups(page):
     try:
         cookie_btn = page.locator("button:has-text('Accept'), button:has-text('Принять'), button:has-text('Согласен'), button:has-text('Consent')").first
@@ -117,17 +137,6 @@ def select_coinglass_coin_mode(page):
         print(f"⚠️ Не удалось переключить на Coin: {e}")
 
 
-def close_coinalyze_cookie_banner(page):
-    try:
-        cookie_ok = page.locator("button:text-is('OK'), a:text-is('OK'), div:text-is('OK')").last
-
-        if cookie_ok.is_visible(timeout=2500):
-            cookie_ok.click(force=True)
-            sleep_random_uniform(0.5, 1.0)
-    except Exception:
-        pass
-
-
 def scroll_by(page, a, b):
     page.evaluate(f"window.scrollBy(0, {random.randint(a, b)})")
 
@@ -139,29 +148,22 @@ def get_img_bytes_and_timestamp(page):
     return img_bytes, timestamp
 
 
+def close_coinalyze_cookie_banner(page):
+    try:
+        cookie_ok = page.locator("button:text-is('OK'), a:text-is('OK'), div:text-is('OK')").last
+
+        if cookie_ok.is_visible(timeout=2500):
+            cookie_ok.click(force=True)
+            sleep_random_uniform(0.5, 1.0)
+    except Exception:
+        pass
+
+
 def process_coinalyze_item(chart_frame, selector, timeout, a, b):
     locator = chart_frame.locator(selector).first
     locator.wait_for(state="visible", timeout=timeout)
     locator.click()
     sleep_random_uniform(a, b)
-
-
-def prepare_capture(url, name, page, is_first_load):
-    if is_first_load or page.url == "about:blank":
-        page.goto(url, wait_until="domcontentloaded", timeout=TIMEOUT)
-    else:
-        # Возвращаем скролл наверх перед обновлением, как это делает пользователь
-        page.evaluate("window.scrollTo(0, 0)")
-        sleep_random_uniform(0.4, 0.9)
-        page.reload(wait_until="domcontentloaded", timeout=TIMEOUT)
-
-    sleep_random_uniform(4.5, 6.0)
-    check_captcha(page, name)
-
-    if is_page_broken(page):
-        raise ValueError(f"{name} вернул {NOT_FOUND}")
-
-    imitate_human_mouse_move(page)
 
 
 def capture_coinglass(page, is_first_load: bool) -> tuple[bytes, str]:
