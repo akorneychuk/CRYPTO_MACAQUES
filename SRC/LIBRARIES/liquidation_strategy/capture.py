@@ -166,6 +166,28 @@ def process_coinalyze_item(chart_frame, selector, timeout, a, b):
     sleep_random_uniform(a, b)
 
 
+def wait_for_coinalyze_oi_loaded(chart_frame):
+    oi_legend = chart_frame.locator("[data-name='legend-source-item']:has-text('Aggregated Open Interest')").first
+    oi_loader = oi_legend.locator("span[class*='loader-']").first
+    oi_value = oi_legend.locator("div[title='Aggregated Open Interest']").first
+    deadline_seconds = time.monotonic() + 60
+
+    while time.monotonic() < deadline_seconds:
+        try:
+            loader_is_visible = oi_loader.is_visible()
+            val_text = oi_value.inner_text(timeout=500).strip()
+            has_digits = any(ch.isdigit() for ch in val_text)
+
+            if not loader_is_visible and has_digits:
+                return
+        except Exception:
+            pass
+
+        time.sleep(0.5)
+
+    raise TimeoutError("Aggregated Open Interest не прогрузился за отведённое время")
+
+
 def capture_coinglass(page) -> tuple[bytes, str]:
     prepare_capture(COINGLASS_URL, COINGLASS, page)
     close_coinglass_popups(page)
@@ -193,6 +215,8 @@ def capture_coinalyze(page) -> tuple[bytes, str]:
     process_coinalyze_item(chart_frame, "text='5 minutes'", 5000, 1.0, 1.6)
     process_coinalyze_item(chart_frame, "#header-toolbar-indicators button", 5000, 0.9, 1.4)
     process_coinalyze_item(chart_frame, "text='Aggregated CVD Futures'", 5000, 0.8, 1.2)
+    process_coinalyze_item(chart_frame, "text='Aggregated CVD Spot'", 5000, 0.8, 1.2)
+    process_coinalyze_item(chart_frame, "text='Aggregated Predicted Funding Rate'", 5000, 0.8, 1.2)
 
     close_dialog = chart_frame.locator("[data-name='close']").first
 
@@ -200,6 +224,8 @@ def capture_coinalyze(page) -> tuple[bytes, str]:
         close_dialog.click()
     else:
         page.keyboard.press("Escape")
+
+    wait_for_coinalyze_oi_loaded(chart_frame)
 
     sleep_random_uniform(1.5, 2.5)
     imitate_human_mouse_move(page)
