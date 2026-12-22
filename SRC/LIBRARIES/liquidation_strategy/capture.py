@@ -1,7 +1,7 @@
 import subprocess
 import random
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -142,7 +142,7 @@ def scroll_by(page, a, b):
 
 
 def get_img_bytes_and_timestamp(page):
-    timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    timestamp = datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M-%S')
     img_bytes = page.screenshot()
 
     return img_bytes, timestamp
@@ -210,7 +210,7 @@ def capture_coinalyze(page) -> tuple[bytes, str]:
 
 
 def write_img_bytes(name, timestamp, pair_id, img_bytes):
-    path = SAVE_DIR / f"{timestamp}_{name.lower()}_{pair_id}.png"
+    path = SAVE_DIR / f"UTC_{timestamp}_{name.lower()}_{pair_id}.png"
     path.write_bytes(img_bytes)
 
     return path
@@ -242,6 +242,7 @@ def run():
                     viewport={"width": WIDTH, "height": HEIGHT},
                     device_scale_factor=2,
                     color_scheme="dark",
+                    timezone_id="UTC"
                 )
 
                 page_coinglass = context.pages[0] if context.pages else context.new_page()
