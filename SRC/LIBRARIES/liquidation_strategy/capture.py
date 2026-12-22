@@ -141,9 +141,9 @@ def scroll_by(page, a, b):
     page.evaluate(f"window.scrollBy(0, {random.randint(a, b)})")
 
 
-def get_img_bytes_and_timestamp(page):
+def get_img_bytes_and_timestamp(page, x_offset, height_deduction):
     timestamp = datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M-%S')
-    img_bytes = page.screenshot()
+    img_bytes = page.screenshot(clip={"x": x_offset, "y": 0, "width": WIDTH-x_offset*2, "height": HEIGHT-height_deduction})
 
     return img_bytes, timestamp
 
@@ -197,7 +197,7 @@ def capture_coinglass(page) -> tuple[bytes, str]:
     scroll_by(page, 165, 180)
     sleep_random_uniform(0.8, 1.4)
 
-    return get_img_bytes_and_timestamp(page)
+    return get_img_bytes_and_timestamp(page, 10, 140)
 
 
 def capture_coinalyze(page) -> tuple[bytes, str]:
@@ -232,7 +232,7 @@ def capture_coinalyze(page) -> tuple[bytes, str]:
     page.mouse.move(0, 0)
     sleep_random_uniform(0.3, 0.6)
 
-    return get_img_bytes_and_timestamp(page)
+    return get_img_bytes_and_timestamp(page, 220, 360)
 
 
 def write_img_bytes(name, timestamp, pair_id, img_bytes):
