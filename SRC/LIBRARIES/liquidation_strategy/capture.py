@@ -134,7 +134,7 @@ def select_coinglass_coin_mode(page):
             coin_tab.click()
             sleep_random_uniform(1.5, 2.5)
     except Exception as e:
-        print(f"⚠️ Не удалось переключить на Coin: {e}")
+        print(f"\n⚠️  Не удалось переключить на Coin: {e}")
 
 
 def scroll_by(page, a, b):
@@ -289,17 +289,17 @@ def run():
                         if CAPTCHA_DETECTED in str(e):
                             raise  # Пробрасываем наверх для полной остановки
                     except Exception as e:
-                        print(f"⚠️ Цикл пропущен: {e}")
+                        print(f"\n⚠️  Цикл пропущен: {e}")
 
                     wait_seconds = random.randint(WAIT_SECONDS_A, WAIT_SECONDS_B)
                     print(f"Следующая пара через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
                     time.sleep(wait_seconds)
 
-                print("♻️ Плановый перезапуск браузера для очистки памяти...")
+                print("\n♻️  Плановый перезапуск браузера для очистки памяти...\n")
 
             except RuntimeError as e:
                 if CAPTCHA_DETECTED in str(e):
-                    print("🛑 Работа остановлена из-за капчи. Пройдите проверку.")
+                    print("\n🛑 Работа остановлена из-за капчи. Пройдите проверку.")
 
                     break
             finally:
