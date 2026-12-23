@@ -132,9 +132,22 @@ def select_coinglass_coin_mode(page):
 
         if "ui_on__" not in class_attr:
             coin_tab.click()
-            sleep_random_uniform(1.5, 2.5)
     except Exception as e:
         print(f"\n⚠️  Не удалось переключить на Coin: {e}")
+
+
+def select_coinglass_bands_mode(page):
+    try:
+        trigger = page.locator("div[data-role='select-trigger']:has-text('Heat')").first
+
+        if trigger.is_visible(timeout=5000):
+            trigger.click()
+            sleep_random_uniform(1.3, 1.5)
+            bands_option = page.locator("div[data-scope='base-item-wrapper'][title='Bands']").first
+            bands_option.wait_for(state="visible", timeout=5000)
+            bands_option.click()
+    except Exception as e:
+        print(f"\n⚠️  Не удалось переключить на Bands: {e}")
 
 
 def scroll_by(page, a, b):
@@ -192,6 +205,8 @@ def capture_coinglass(page) -> tuple[bytes, str]:
     prepare_capture(COINGLASS_URL, COINGLASS, page)
     close_coinglass_popups(page)
     select_coinglass_coin_mode(page)
+    sleep_random_uniform(0.8, 1.5)
+    select_coinglass_bands_mode(page)
     sleep_random_uniform(2.0, 4.5)
     imitate_human_mouse_move(page)
     scroll_by(page, 165, 180)
