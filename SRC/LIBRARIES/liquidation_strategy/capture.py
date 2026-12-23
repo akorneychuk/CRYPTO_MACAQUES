@@ -27,6 +27,11 @@ PROFILE_DIR = BASE_DIR / "browser_profile"
 SAVE_DIR.mkdir(parents=True, exist_ok=True)
 PROFILE_DIR.mkdir(parents=True, exist_ok=True)
 
+WARNING_SIGN = '⚠️  '
+CHECK_MARK_SIGN = '✅ '
+RESTART_BROWSER_SIGN = '♻️  '
+RUNTIME_ERROR_SIGN = '🛑 '
+
 
 def sleep_random_uniform(a, b):
     time.sleep(random.uniform(a, b))
@@ -134,7 +139,7 @@ def select_coinglass_coin_mode(page):
         if "ui_on__" not in class_attr:
             coin_tab.click()
     except Exception as e:
-        raise Exception(f"\n⚠️  Не удалось переключить на Coin: {e}")
+        raise Exception(f"\n{WARNING_SIGN}Не удалось переключить на Coin: {e}")
 
 
 def select_coinglass_lens_mode(page, mode):
@@ -151,7 +156,7 @@ def select_coinglass_lens_mode(page, mode):
             option.wait_for(state="visible", timeout=5000)
             option.click()
     except Exception as e:
-        raise Exception(f"\n⚠️  Не удалось переключить на {mode}: {e}")
+        raise Exception(f"\n{WARNING_SIGN}Не удалось переключить на {mode}: {e}")
 
 
 def scroll_by(page, a, b):
@@ -273,7 +278,7 @@ def capture_triplet_cycle(page_coinglass, page_coinalyze):
     coinglass_walls_path = write_img_bytes(f'{COINGLASS}_walls', coinglass_walls_timestamp, triplet_id, coinglass_walls_bytes)
     coinalyze_path = write_img_bytes(COINALYZE, coinalyze_timestamp, triplet_id, coinalyze_bytes)
 
-    print(f"✅ Триплет сохранён (ID {triplet_id}): 1. {coinglass_bands_path.name} 2. {coinglass_walls_path.name} 3. {coinalyze_path.name}")
+    print(f"{CHECK_MARK_SIGN}Триплет сохранён (ID {triplet_id}): 1. {coinglass_bands_path.name} 2. {coinglass_walls_path.name} 3. {coinalyze_path.name}")
 
 
 def run():
@@ -313,17 +318,17 @@ def run():
                         if CAPTCHA_DETECTED in str(e):
                             raise  # Пробрасываем наверх для полной остановки
                     except Exception as e:
-                        print(f"\n⚠️  Цикл пропущен: {e}")
+                        print(f"\n{WARNING_SIGN}Цикл пропущен: {e}")
 
                     wait_seconds = random.randint(WAIT_SECONDS_A, WAIT_SECONDS_B)
                     print(f"Следующий триплет через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
                     time.sleep(wait_seconds)
 
-                print("\n♻️  Плановый перезапуск браузера для очистки памяти...\n")
+                print(f"\n{RESTART_BROWSER_SIGN}Плановый перезапуск браузера для очистки памяти...\n")
 
             except RuntimeError as e:
                 if CAPTCHA_DETECTED in str(e):
-                    print("\n🛑 Работа остановлена из-за капчи. Пройдите проверку.")
+                    print(f"\n{RUNTIME_ERROR_SIGN}Работа остановлена из-за капчи. Пройдите проверку.")
 
                     break
             finally:
