@@ -1,6 +1,7 @@
 import subprocess
 import random
 import time
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -133,21 +134,24 @@ def select_coinglass_coin_mode(page):
         if "ui_on__" not in class_attr:
             coin_tab.click()
     except Exception as e:
-        print(f"\n⚠️  Не удалось переключить на Coin: {e}")
+        raise Exception(f"\n⚠️  Не удалось переключить на Coin: {e}")
 
 
-def select_coinglass_bands_mode(page):
+def select_coinglass_lens_mode(page, mode):
     try:
-        trigger = page.locator("div[data-role='select-trigger']:has-text('Heat')").first
+        trigger = page.locator("div[data-role='select-trigger']").filter(has_text=re.compile(r"Heat|Bands|Walls")).first
 
         if trigger.is_visible(timeout=5000):
+            if trigger.inner_text().strip() == mode:
+                return
+
             trigger.click()
             sleep_random_uniform(1.3, 1.5)
-            bands_option = page.locator("div[data-scope='base-item-wrapper'][title='Bands']").first
-            bands_option.wait_for(state="visible", timeout=5000)
-            bands_option.click()
+            option = page.locator(f"div[data-scope='base-item-wrapper'][title='{mode}']").first
+            option.wait_for(state="visible", timeout=5000)
+            option.click()
     except Exception as e:
-        print(f"\n⚠️  Не удалось переключить на Bands: {e}")
+        raise Exception(f"\n⚠️  Не удалось переключить на {mode}: {e}")
 
 
 def scroll_by(page, a, b):
@@ -201,18 +205,22 @@ def wait_for_coinalyze_oi_loaded(chart_frame):
     raise TimeoutError("Aggregated Open Interest не прогрузился за отведённое время")
 
 
-def capture_coinglass(page) -> tuple[bytes, str]:
+def capture_coinglass(page) -> tuple[bytes, str, bytes, str]:
     prepare_capture(COINGLASS_URL, COINGLASS, page)
     close_coinglass_popups(page)
     select_coinglass_coin_mode(page)
     sleep_random_uniform(0.8, 1.5)
-    select_coinglass_bands_mode(page)
+    select_coinglass_lens_mode(page, 'Bands')
     sleep_random_uniform(2.0, 4.5)
     imitate_human_mouse_move(page)
     scroll_by(page, 165, 180)
     sleep_random_uniform(0.8, 1.4)
+    bands_bytes, bands_timestamp = get_img_bytes_and_timestamp(page, 10, 140)
+    select_coinglass_lens_mode(page, 'Walls')
+    sleep_random_uniform(0.8, 1.4)
+    walls_bytes, walls_timestamp = get_img_bytes_and_timestamp(page, 10, 140)
 
-    return get_img_bytes_and_timestamp(page, 10, 140)
+    return bands_bytes, bands_timestamp, walls_bytes, walls_timestamp
 
 
 def capture_coinalyze(page) -> tuple[bytes, str]:
@@ -250,21 +258,22 @@ def capture_coinalyze(page) -> tuple[bytes, str]:
     return get_img_bytes_and_timestamp(page, 220, 360)
 
 
-def write_img_bytes(name, timestamp, pair_id, img_bytes):
-    path = SAVE_DIR / f"UTC_{timestamp}_{name.lower()}_{pair_id}.png"
+def write_img_bytes(name, timestamp, triplet_id, img_bytes):
+    path = SAVE_DIR / f"UTC_{timestamp}_{name.lower()}_{triplet_id}.png"
     path.write_bytes(img_bytes)
 
     return path
 
 
-def capture_pair_cycle(page_coinglass, page_coinalyze):
-    pair_id = random.randint(1000, 9999)
-    coinglass_bytes, coinglass_timestamp = capture_coinglass(page_coinglass)
+def capture_triplet_cycle(page_coinglass, page_coinalyze):
+    triplet_id = random.randint(1000, 9999)
+    coinglass_bands_bytes, coinglass_bands_timestamp, coinglass_walls_bytes, coinglass_walls_timestamp = capture_coinglass(page_coinglass)
     coinalyze_bytes, coinalyze_timestamp = capture_coinalyze(page_coinalyze)
-    coinglass_path = write_img_bytes(COINGLASS, coinglass_timestamp, pair_id, coinglass_bytes)
-    coinalyze_path = write_img_bytes(COINALYZE, coinalyze_timestamp, pair_id, coinalyze_bytes)
+    coinglass_bands_path = write_img_bytes(f'{COINGLASS}_bands', coinglass_bands_timestamp, triplet_id, coinglass_bands_bytes)
+    coinglass_walls_path = write_img_bytes(f'{COINGLASS}_walls', coinglass_walls_timestamp, triplet_id, coinglass_walls_bytes)
+    coinalyze_path = write_img_bytes(COINALYZE, coinalyze_timestamp, triplet_id, coinalyze_bytes)
 
-    print(f"✅ Пара сохранена (ID {pair_id}): 1. {coinglass_path.name} 2. {coinalyze_path.name}")
+    print(f"✅ Триплет сохранён (ID {triplet_id}): 1. {coinglass_bands_path.name} 2. {coinglass_walls_path.name} 3. {coinalyze_path.name}")
 
 
 def run():
@@ -299,7 +308,7 @@ def run():
 
                 for step in range(RESTART_BROWSER_EVERY):
                     try:
-                        capture_pair_cycle(page_coinglass, page_coinalyze)
+                        capture_triplet_cycle(page_coinglass, page_coinalyze)
                     except RuntimeError as e:
                         if CAPTCHA_DETECTED in str(e):
                             raise  # Пробрасываем наверх для полной остановки
@@ -307,7 +316,7 @@ def run():
                         print(f"\n⚠️  Цикл пропущен: {e}")
 
                     wait_seconds = random.randint(WAIT_SECONDS_A, WAIT_SECONDS_B)
-                    print(f"Следующая пара через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
+                    print(f"Следующий триплет через {wait_seconds // 60} мин {wait_seconds % 60} сек...")
                     time.sleep(wait_seconds)
 
                 print("\n♻️  Плановый перезапуск браузера для очистки памяти...\n")
